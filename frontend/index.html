@@ -3,104 +3,91 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title id="seo-title">Ma Boutique E-Commerce | Achat en ligne au Maroc</title>
-  <meta id="seo-desc" name="description" content="Découvrez notre catalogue de produits de qualité avec livraison rapide partout au Maroc." />
-  <meta name="robots" content="index, follow" />
+  <title id="meta-title">B-Luxe Parfums | Haute Parfumerie</title>
+  <meta name="description" id="meta-desc" content="Découvrez notre sélection exclusive de parfums authentiques pour homme, femme et niche." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
-
-  <!-- Données structurées JSON-LD pour le GEO (Generative Engine Optimization) -->
-  <script id="json-ld-schema" type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "Store",
-    "name": "Ma Boutique E-Commerce",
-    "description": "Boutique en ligne officielle avec livraison rapide."
-  }
-  </script>
+  <!-- Données structurées dynamiques SEO / GEO (Schema.org) -->
+  <script type="application/ld+json" id="json-ld-schema"></script>
 </head>
 <body>
 
-  <!-- Bannière Promo pilotée par le CMS -->
-  <div id="promo-banner" class="promo-banner">Chargement de l'offre...</div>
+  <!-- Bannière Promotionnelle CMS -->
+  <div class="promo-banner" id="promo-banner">Chargement...</div>
 
-  <!-- Barre de navigation -->
+  <!-- Barre de Navigation -->
   <nav class="navbar">
-    <a href="index.html" id="site-logo" class="logo">Ma Boutique</a>
+    <a href="index.html" class="logo" id="site-name">B-Luxe Parfums</a>
     <div class="nav-links">
       <a href="admin.html" class="btn btn-dark">Back-Office (CMS)</a>
-      <button id="open-cart-btn" class="btn btn-primary">Panier (<span id="cart-count">0</span>)</button>
+      <button class="btn btn-primary" onclick="openCart()">Panier (<span id="cart-count">0</span>)</button>
     </div>
   </nav>
 
-  <!-- Section Hero pilotée par le CMS -->
+  <!-- Section Hero CMS -->
   <header class="hero">
-    <h1 id="hero-title">Bienvenue sur notre boutique</h1>
-    <p id="hero-subtitle">Qualité premium et livraison rapide.</p>
+    <h1 id="hero-title">L'Art de la Haute Parfumerie</h1>
+    <p id="hero-subtitle">Découvrez notre sélection exclusive de parfums authentiques.</p>
   </header>
 
-  <!-- Contenu Principal : Filtres + Catalogue -->
+  <!-- Catalogue Produits -->
   <main class="container">
     <div class="filters">
-      <input type="text" id="search-input" placeholder="Rechercher un produit..." />
-      <select id="category-select">
-        <option value="Toutes">Toutes les catégories</option>
+      <input type="text" id="search-input" placeholder="Rechercher un parfum, une marque..." onkeyup="filterProducts()" />
+      <select id="category-filter" onchange="filterProducts()">
+        <option value="all">Toutes les collections</option>
       </select>
     </div>
 
-    <div id="products-grid" class="products-grid">
-      <p>Chargement des produits...</p>
+    <div class="products-grid" id="products-grid">
+      <p>Chargement des parfums...</p>
     </div>
   </main>
 
-  <!-- Modal Détails Produit (avec incrémentation des vues KPI) -->
-  <div id="product-modal" class="modal">
+  <!-- Modal Détails Produit -->
+  <div class="modal" id="product-modal">
     <div class="modal-content">
       <span class="close-btn" onclick="closeModal('product-modal')">&times;</span>
-      <div id="product-detail-body"></div>
+      <div id="product-detail-content"></div>
     </div>
   </div>
 
-  <!-- Modal Panier & Commande (Checkout) -->
-  <div id="cart-modal" class="modal">
+  <!-- Modal Panier & Commande -->
+  <div class="modal" id="cart-modal">
     <div class="modal-content">
       <span class="close-btn" onclick="closeModal('cart-modal')">&times;</span>
       <h2>Votre Panier</h2>
       <div id="cart-items" style="margin: 15px 0;"></div>
       <h3 style="margin-bottom: 15px;">Total : <span id="cart-total">0</span> DH</h3>
 
-      <form id="checkout-form">
-        <h4 style="margin-bottom: 10px; border-top: 1px solid #eee; padding-top: 10px;">Informations de livraison</h4>
+      <form id="checkout-form" onsubmit="submitOrder(event)">
         <div class="form-group">
           <label>Nom complet</label>
           <input type="text" id="cust-name" required placeholder="Ex: Badr Nachid" />
         </div>
         <div class="form-group">
           <label>Email</label>
-          <input type="email" id="cust-email" required placeholder="badr@exemple.com" />
+          <input type="email" id="cust-email" required placeholder="client@exemple.com" />
         </div>
         <div class="form-group">
           <label>Téléphone</label>
           <input type="text" id="cust-phone" required placeholder="06 00 00 00 00" />
         </div>
         <div class="form-group">
-          <label>Ville</label>
-          <input type="text" id="cust-city" required placeholder="Fès" />
+          <label>Adresse de livraison</label>
+          <textarea id="cust-address" rows="2" required placeholder="Ville, quartier, rue..."></textarea>
         </div>
-        <div class="form-group">
-          <label>Adresse</label>
-          <input type="text" id="cust-address" required placeholder="Quartier, Rue, N°..." />
-        </div>
-        <button type="submit" class="btn btn-success" style="width: 100%; margin-top: 10px;">Valider la commande</button>
+        <button type="submit" class="btn btn-success" style="width: 100%;">Valider la commande</button>
       </form>
     </div>
   </div>
 
-  <!-- Footer piloté par le CMS -->
+  <!-- Footer CMS -->
   <footer>
-    <p id="about-text">À propos de notre boutique...</p>
-    <p style="margin-top: 10px; font-size: 0.9rem;">
-      Contact : <span id="contact-email"></span> | <span id="contact-phone"></span>
-    </p>
+    <p id="about-text">B-Luxe Parfums — Haute Parfumerie.</p>
+    <p style="margin-top: 8px; font-size: 0.85rem;" id="contact-info">Contact : contact@bluxeparfums.ma</p>
   </footer>
 
   <script src="app.js"></script>

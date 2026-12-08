@@ -3,33 +3,36 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Back-Office CMS & Dashboard KPI</title>
-  <meta name="robots" content="noindex, nofollow" />
+  <title>Back-Office CMS & KPI | B-Luxe Parfums</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
+  <!-- Bibliothèque légère pour les graphiques KPI -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
 
   <!-- Navbar Admin -->
   <nav class="navbar">
-    <a href="admin.html" class="logo">Back-Office CMS</a>
+    <a href="admin.html" class="logo">B-Luxe Admin</a>
     <div class="nav-links">
-      <a href="index.html" class="btn btn-primary">Voir la Boutique</a>
+      <a href="index.html" class="btn btn-dark">Voir la Boutique</a>
     </div>
   </nav>
 
   <main class="container">
     <!-- Onglets de navigation -->
     <div class="tabs">
-      <button class="tab-btn active" onclick="switchTab('dashboard', this)">Dashboard & KPI</button>
-      <button class="tab-btn" onclick="switchTab('products', this)">Produits</button>
-      <button class="tab-btn" onclick="switchTab('orders', this)">Commandes & Clients</button>
-      <button class="tab-btn" onclick="switchTab('cms', this)">Contenus du Site (CMS)</button>
+      <button class="tab-btn active" onclick="switchTab('dashboard', event)">Dashboard & KPI</button>
+      <button class="tab-btn" onclick="switchTab('products', event)">Produits</button>
+      <button class="tab-btn" onclick="switchTab('orders', event)">Commandes & Clients</button>
+      <button class="tab-btn" onclick="switchTab('cms', event)">Contenus du Site (CMS)</button>
     </div>
 
-    <!-- ================= 1. SECTION DASHBOARD & KPI ================= -->
+    <!-- ==================== 1. DASHBOARD & KPI ==================== -->
     <section id="tab-dashboard" class="admin-section active">
-      <h2 style="margin-bottom: 20px;">Indicateurs Clés de Performance (KPI)</h2>
+      <h2 style="font-family: 'Playfair Display', Georgia, serif; margin-bottom: 20px;">Indicateurs de Performance (KPI)</h2>
 
       <div class="kpi-grid">
         <div class="kpi-card">
@@ -37,7 +40,7 @@
           <div class="value" id="kpi-revenue">0 DH</div>
         </div>
         <div class="kpi-card">
-          <h3>Commandes</h3>
+          <h3>Total Commandes</h3>
           <div class="value" id="kpi-orders">0</div>
         </div>
         <div class="kpi-card">
@@ -45,34 +48,29 @@
           <div class="value" id="kpi-customers">0</div>
         </div>
         <div class="kpi-card">
-          <h3>Visiteurs</h3>
-          <div class="value" id="kpi-visitors">0</div>
-        </div>
-        <div class="kpi-card">
-          <h3>Pages Vues</h3>
-          <div class="value" id="kpi-pageviews">0</div>
+          <h3>Visiteurs / Pages Vues</h3>
+          <div class="value" id="kpi-traffic">0 / 0</div>
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 25px; margin-bottom: 30px;">
-        <div style="background:#f8fafc; padding:15px; border-radius:8px;">
-          <h4 style="margin-bottom:10px;">Évolution du Chiffre d'Affaires (DH)</h4>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 25px; margin-bottom: 30px;">
+        <div>
+          <h3 style="margin-bottom: 10px;">Évolution des Ventes (7 derniers jours)</h3>
           <canvas id="salesChart"></canvas>
         </div>
-        <div style="background:#f8fafc; padding:15px; border-radius:8px;">
-          <h4 style="margin-bottom:10px;">Trafic (Visiteurs & Pages Vues)</h4>
-          <canvas id="trafficChart"></canvas>
+        <div>
+          <h3 style="margin-bottom: 10px;">Répartition des Statuts Commandes</h3>
+          <canvas id="statusChart"></canvas>
         </div>
       </div>
 
-      <h3>Produits les plus consultés</h3>
+      <h3>Produits les plus consultés (Vues)</h3>
       <table>
         <thead>
           <tr>
-            <th>Produit</th>
+            <th>Parfum</th>
             <th>Catégorie</th>
             <th>Prix</th>
-            <th>Stock</th>
             <th>Vues</th>
           </tr>
         </thead>
@@ -80,46 +78,48 @@
       </table>
     </section>
 
-    <!-- ================= 2. SECTION GESTION DES PRODUITS ================= -->
+    <!-- ==================== 2. GESTION DES PRODUITS ==================== -->
     <section id="tab-products" class="admin-section">
-      <h2 style="margin-bottom: 15px;">Ajouter un nouveau produit</h2>
-      <form id="add-product-form" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; margin-bottom: 30px; background:#f8fafc; padding:20px; border-radius:8px;">
+      <h2 style="font-family: 'Playfair Display', Georgia, serif; margin-bottom: 15px;">Ajouter un Parfum</h2>
+      <form id="add-product-form" onsubmit="createProduct(event)" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; margin-bottom: 30px;">
         <div class="form-group">
-          <label>Nom du produit</label>
-          <input type="text" id="p-name" required placeholder="Ex: Casque Gaming Pro" />
+          <label>Nom du parfum</label>
+          <input type="text" id="p-name" required placeholder="Ex: Bleu de Chanel EDP" />
         </div>
         <div class="form-group">
           <label>Catégorie</label>
-          <input type="text" id="p-category" required placeholder="Ex: Audio, Tech..." />
+          <input type="text" id="p-category" required placeholder="Ex: Homme, Femme, Mixte" />
         </div>
         <div class="form-group">
           <label>Marque</label>
-          <input type="text" id="p-brand" placeholder="Ex: Logitech" />
+          <input type="text" id="p-brand" placeholder="Ex: Chanel, Dior, YSL" />
         </div>
         <div class="form-group">
           <label>Prix (DH)</label>
-          <input type="number" id="p-price" required min="0" placeholder="450" />
+          <input type="number" id="p-price" required min="0" />
         </div>
         <div class="form-group">
           <label>Stock</label>
           <input type="number" id="p-stock" required min="0" value="10" />
         </div>
         <div class="form-group">
-          <label>URL de l'image</label>
-          <input type="url" id="p-image" required placeholder="https://..." />
+          <label>Image (chemin local ou URL)</label>
+          <input type="text" id="p-image" required placeholder="images/KHAMRA.jpg ou https://..." />
         </div>
         <div class="form-group" style="grid-column: 1 / -1;">
-          <label>Description</label>
-          <textarea id="p-desc" rows="2" required placeholder="Description détaillée du produit..."></textarea>
+          <label>Description olfactive</label>
+          <textarea id="p-desc" rows="2" required placeholder="Notes de tête, cœur et fond..."></textarea>
         </div>
         <div class="form-group" style="grid-column: 1 / -1;">
-          <label>Spécifications techniques (Utile pour GEO / IA)</label>
-          <input type="text" id="p-specs" placeholder="Ex: Bluetooth 5.3, Autonomie 30h, Garantie 1 an" />
+          <label>Spécifications (contenance, concentration, tenue)</label>
+          <input type="text" id="p-specs" placeholder="Contenance : 100 ml | Concentration : Eau de Parfum" />
         </div>
-        <button type="submit" class="btn btn-primary" style="grid-column: 1 / -1;">Ajouter le produit</button>
+        <div style="grid-column: 1 / -1;">
+          <button type="submit" class="btn btn-primary">Enregistrer le parfum</button>
+        </div>
       </form>
 
-      <h3>Catalogue actuel</h3>
+      <h2 style="font-family: 'Playfair Display', Georgia, serif; margin-bottom: 10px;">Catalogue Actuel</h2>
       <table>
         <thead>
           <tr>
@@ -128,21 +128,22 @@
             <th>Catégorie</th>
             <th>Prix</th>
             <th>Stock</th>
-            <th>Action</th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody id="admin-products-body"></tbody>
       </table>
     </section>
 
-    <!-- ================= 3. SECTION COMMANDES & CLIENTS ================= -->
+    <!-- ==================== 3. COMMANDES & CLIENTS ==================== -->
     <section id="tab-orders" class="admin-section">
-      <h2>Gestion des Commandes et Clients</h2>
+      <h2 style="font-family: 'Playfair Display', Georgia, serif; margin-bottom: 15px;">Suivi des Commandes & Clients</h2>
       <table>
         <thead>
           <tr>
+            <th>Date</th>
             <th>Client</th>
-            <th>Contact & Ville</th>
+            <th>Contact & Adresse</th>
             <th>Articles</th>
             <th>Total</th>
             <th>Statut</th>
@@ -152,39 +153,49 @@
       </table>
     </section>
 
-    <!-- ================= 4. SECTION CONTENUS DU SITE (CMS) ================= -->
+    <!-- ==================== 4. GESTION DE CONTENU (CMS) ==================== -->
     <section id="tab-cms" class="admin-section">
-      <h2 style="margin-bottom: 15px;">Personnalisation des contenus du site (CMS)</h2>
-      <form id="cms-form">
+      <h2 style="font-family: 'Playfair Display', Georgia, serif; margin-bottom: 15px;">Personnaliser le Contenu de la Boutique (CMS & SEO)</h2>
+      <form id="cms-form" onsubmit="updateSiteContent(event)">
         <div class="form-group">
-          <label>Nom de la boutique (Logo & SEO Title)</label>
+          <label>Nom de la boutique</label>
           <input type="text" id="cms-siteName" required />
         </div>
         <div class="form-group">
-          <label>Bannière promotionnelle (en haut du site)</label>
-          <input type="text" id="cms-promoBanner" required />
+          <label>Bannière promotionnelle (Haut de page)</label>
+          <input type="text" id="cms-promoBanner" />
         </div>
         <div class="form-group">
           <label>Titre principal (Hero Title)</label>
-          <input type="text" id="cms-heroTitle" required />
+          <input type="text" id="cms-heroTitle" />
         </div>
         <div class="form-group">
-          <label>Sous-titre (Hero Subtitle & Meta Description)</label>
-          <input type="text" id="cms-heroSubtitle" required />
+          <label>Sous-titre (Hero Subtitle)</label>
+          <input type="text" id="cms-heroSubtitle" />
         </div>
         <div class="form-group">
-          <label>Texte "À propos" (Footer & llms.txt GEO)</label>
-          <textarea id="cms-aboutText" rows="3" required></textarea>
+          <label>Texte "À propos" (Pied de page & GEO llms.txt)</label>
+          <textarea id="cms-aboutText" rows="3"></textarea>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+          <div class="form-group">
+            <label>Email de contact</label>
+            <input type="email" id="cms-contactEmail" />
+          </div>
+          <div class="form-group">
+            <label>Téléphone de contact</label>
+            <input type="text" id="cms-contactPhone" />
+          </div>
         </div>
         <div class="form-group">
-          <label>Email de contact</label>
-          <input type="email" id="cms-contactEmail" required />
+          <label>Meta Title (SEO)</label>
+          <input type="text" id="cms-metaTitle" />
         </div>
         <div class="form-group">
-          <label>Téléphone de contact</label>
-          <input type="text" id="cms-contactPhone" required />
+          <label>Meta Description (SEO)</label>
+          <textarea id="cms-metaDescription" rows="2"></textarea>
         </div>
-        <button type="submit" class="btn btn-success">Enregistrer les modifications CMS</button>
+        <button type="submit" class="btn btn-primary">Publier les modifications CMS</button>
       </form>
     </section>
   </main>
