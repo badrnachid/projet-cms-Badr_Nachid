@@ -1,281 +1,345 @@
 const API_URL = 'http://localhost:5000/api';
+
 let allProducts = [];
-let cart = JSON.parse(localStorage.getItem('cms_cart')) || [];
+let cart = JSON.parse(localStorage.getItem('bluxe_cart')) || [];
 
 // Initialisation au chargement de la page
 document.addEventListener('DOMContentLoaded', () => {
-  trackVisitor();
   loadCmsContent();
   loadProducts();
   updateCartUI();
-
-  // Recherche et filtres
-  document.getElementById('search-input').addEventListener('input', filterProducts);
-  document.getElementById('category-select').addEventListener('change', filterProducts);
-
-  // Ouvrir panier
-  document.getElementById('open-cart-btn').addEventListener('click', () => {
-    renderCartModal();
-    document.getElementById('cart-modal').classList.add('active');
-  });
-
-  // Soumission de la commande
-  document.getElementById('checkout-form').addEventListener('submit', submitOrder);
+  trackVisit();
 });
 
-// 1. Enregistrer la visite (KPI Trafic)
-async function trackVisitor() {
-  const isNewSession = !sessionStorage.getItem('visited');
-  if (isNewSession) sessionStorage.setItem('visited', 'true');
+// Enregistrer une visite pour les KPI
+async function trackVisit() {
   try {
-    await fetch(`${API_URL}/analytics/visit`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isNewSession }),
-    });
+    await fetch(`${API_URL}/analytics/visit`, { method: 'POST' });
   } catch (err) {
-    console.error('Erreur tracking:', err);
+    // Ignorer silencieusement si l'endpoint n'est pas actif
   }
 }
 
-// 2. Charger les contenus du CMS (Titres, Bannières, Footer, SEO)
+// Charger le contenu éditorial & SEO depuis le CMS
 async function loadCmsContent() {
   try {
-    const res = await fetch(`${API_URL}/cms`);
-    const cms = await res.json();
+    const res = await fetch(`${API_URL}/content`);
+    if (!res.ok) return;
+    const data = await res.json();
 
-    document.getElementById('promo-banner').textContent = cms.promoBanner;
-    document.getElementById('site-logo').textContent = cms.siteName;
-    document.getElementById('hero-title').textContent = cms.heroTitle;
-    document.getElementById('hero-subtitle').textContent = cms.heroSubtitle;
-    document.getElementById('about-text').textContent = cms.aboutText;
-    document.getElementById('contact-email').textContent = cms.contactEmail;
-    document.getElementById('contact-phone').textContent = cms.contactPhone;
-
-    // Mise à jour dynamique SEO
-    document.title = `${cms.siteName} | Boutique en ligne`;
-    document.getElementById('seo-desc').setAttribute('content', cms.heroSubtitle);
+    if (data.siteName) {
+      const siteNameEl = document.getElementById('site-name');
+      if (siteNameEl) siteNameEl.textContent = data.siteName;
+    }
+    if (data.promoBanner) {
+      const promoEl = document.getElementById('promo-banner');
+      if (promoEl) promoEl.textContent = data.promoBanner;
+    }
+    if (data.heroTitle) {
+      const heroTitleEl = document.getElementById('hero-title');
+      if (heroTitleEl) heroTitleEl.textContent = data.heroTitle;
+    }
+    if (data.heroSubtitle) {
+      const heroSubEl = document.getElementById('hero-subtitle');
+      if (heroSubEl) heroSubEl.textContent = data.heroSubtitle;
+    }
+    if (data.aboutText) {
+      const aboutEl = document.getElementById('about-text');
+      if (aboutEl) aboutEl.textContent = data.aboutText;
+    }
+    if (data.contactEmail || data.contactPhone) {
+      const contactEl = document.getElementById('contact-info');
+      if (contactEl) {
+        const parts = [];
+        if (data.contactEmail) parts.push(`Email : ${data.contactEmail}`);
+        if (data.contactPhone) parts.push(`Tél : ${data.contactPhone}`);
+        contactEl.textContent = parts.join(' | ');
+      }
+    }
+    if (data.metaTitle) {
+      document.title = data.metaTitle;
+      const metaTitleEl = document.getElementById('meta-title');
+      if (metaTitleEl) metaTitleEl.textContent = data.metaTitle;
+    }
+    if (data.metaDescription) {
+      const metaDescEl = document.getElementById('meta-desc');
+      if (metaDescEl) metaDescEl.setAttribute('content', data.metaDescription);
+    }
   } catch (err) {
-    console.error('Erreur CMS:', err);
+    console.error('Erreur chargement CMS :', err);
   }
 }
 
-// 3. Charger les produits depuis MongoDB
+// Charger tous les parfums depuis l'API
 async function loadProducts() {
+  const grid = document.getElementById('products-grid');
   try {
     const res = await fetch(`${API_URL}/products`);
+    if (!res.ok) throw new Error('Erreur réseau');
     allProducts = await res.json();
 
-    // Remplir le menu des catégories dynamiquement
-    const categories = ['Toutes', ...new Set(allProducts.map((p) => p.category))];
-    const select = document.getElementById('category-select');
-    select.innerHTML = categories.map((c) => `<option value="${c}">${c}</option>`).join('');
-
+    populateCategories(allProducts);
     renderProducts(allProducts);
-    updateGeoSchema(allProducts);
+    updateJsonLd(allProducts);
   } catch (err) {
-    document.getElementById('products-grid').innerHTML = '<p>Erreur de chargement des produits.</p>';
+    console.error('Erreur chargement produits :', err);
+    if (grid) {
+      grid.innerHTML = '<p>Erreur de chargement des produits. Vérifiez que le serveur back-end tourne sur le port 5000.</p>';
+    }
   }
 }
 
-// Afficher la grille produits
+// Remplir dynamiquement le menu déroulant des catégories
+function populateCategories(products) {
+  const select = document.getElementById('category-filter');
+  if (!select) return;
+
+  const categories = [...new Set(products.map(p => p.category).filter(Boolean))];
+  select.innerHTML = '<option value="all">Toutes les collections</option>';
+  categories.forEach(cat => {
+    const option = document.createElement('option');
+    option.value = cat;
+    option.textContent = cat;
+    select.appendChild(option);
+  });
+}
+
+// Afficher la grille des parfums
 function renderProducts(products) {
   const grid = document.getElementById('products-grid');
-  if (products.length === 0) {
-    grid.innerHTML = '<p>Aucun produit disponible pour le moment. Ajoutez-en depuis le Back-Office !</p>';
+  if (!grid) return;
+
+  if (!products || products.length === 0) {
+    grid.innerHTML = '<p>Aucun parfum ne correspond à votre recherche.</p>';
     return;
   }
 
-  grid.innerHTML = products
-    .map(
-      (p) => `
-    <div class="product-card">
-      <img src="${p.image}" alt="${p.name}" onerror="this.src='https://via.placeholder.com/300x200?text=Produit'" />
-      <div class="product-info">
-        <span class="product-category">${p.category}</span>
-        <h3 class="product-title">${p.name}</h3>
-        <p class="product-desc">${p.description.substring(0, 75)}...</p>
-        <small style="color: ${p.stock > 0 ? '#16a34a' : '#dc2626'}; font-weight:600;">
-          ${p.stock > 0 ? `En stock (${p.stock})` : 'Rupture de stock'}
-        </small>
-      </div>
-      <div class="product-footer">
-        <span class="product-price">${p.price} DH</span>
-        <div>
-          <button class="btn btn-dark" onclick="viewProduct('${p.slug}')">Détails</button>
-          <button class="btn btn-primary" ${p.stock <= 0 ? 'disabled' : ''} onclick="addToCart('${p._id}')">+ Panier</button>
+  grid.innerHTML = products.map(product => `
+    <article class="product-card">
+      <div style="cursor: pointer;" onclick="openProductDetail('${product._id}')">
+        <img src="${product.image}" alt="${product.name}" onerror="this.src='https://via.placeholder.com/300x300?text=B-Luxe+Parfum'" />
+        <div class="product-info">
+          <div class="product-category">${product.brand ? product.brand + ' • ' : ''}${product.category || 'Collection'}</div>
+          <h3 class="product-title">${product.name}</h3>
+          <p class="product-desc">${product.description ? product.description.substring(0, 95) + '...' : ''}</p>
         </div>
       </div>
-    </div>
-  `
-    )
-    .join('');
+      <div class="product-footer">
+        <span class="product-price">${product.price} DH</span>
+        <button class="btn btn-primary" onclick="addToCart('${product._id}')" ${product.stock <= 0 ? 'disabled' : ''}>
+          ${product.stock > 0 ? 'Ajouter' : 'Épuisé'}
+        </button>
+      </div>
+    </article>
+  `).join('');
 }
 
-// Filtrer recherche / catégorie
+// Filtrer les parfums par recherche et catégorie
 function filterProducts() {
-  const search = document.getElementById('search-input').value.toLowerCase();
-  const category = document.getElementById('category-select').value;
+  const searchInput = document.getElementById('search-input');
+  const categorySelect = document.getElementById('category-filter');
 
-  const filtered = allProducts.filter((p) => {
-    const matchCat = category === 'Toutes' || p.category === category;
-    const matchText = p.name.toLowerCase().includes(search) || p.description.toLowerCase().includes(search);
+  const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+  const category = categorySelect ? categorySelect.value : 'all';
+
+  const filtered = allProducts.filter(p => {
+    const matchCat = category === 'all' || p.category === category;
+    const matchText =
+      (p.name && p.name.toLowerCase().includes(query)) ||
+      (p.brand && p.brand.toLowerCase().includes(query)) ||
+      (p.description && p.description.toLowerCase().includes(query));
     return matchCat && matchText;
   });
 
   renderProducts(filtered);
 }
 
-// 4. Voir détails produit (et incrémenter les vues dans MongoDB pour le KPI)
-async function viewProduct(slug) {
-  try {
-    const res = await fetch(`${API_URL}/products/${slug}`);
-    const p = await res.json();
-
-    document.getElementById('product-detail-body').innerHTML = `
-      <img src="${p.image}" alt="${p.name}" style="width:100%; height:250px; object-fit:cover; border-radius:8px; margin-bottom:15px;" />
-      <span class="product-category">${p.category} | Marque : ${p.brand}</span>
-      <h2 style="margin: 8px 0;">${p.name}</h2>
-      <p style="margin-bottom: 12px; color:#334155;">${p.description}</p>
-      ${p.specs ? `<p style="background:#f1f5f9; padding:10px; border-radius:6px; margin-bottom:12px;"><strong>Spécifications :</strong> ${p.specs}</p>` : ''}
-      <p style="font-size:1.3rem; font-weight:700; color:#2563eb; margin-bottom:15px;">${p.price} DH</p>
-      <button class="btn btn-primary" style="width:100%;" ${p.stock <= 0 ? 'disabled' : ''} onclick="addToCart('${p._id}'); closeModal('product-modal');">
-        Ajouter au panier
-      </button>
-    `;
-    document.getElementById('product-modal').classList.add('active');
-  } catch (err) {
-    alert('Impossible de charger les détails.');
-  }
-}
-
-// 5. Gestion du Panier
-function addToCart(productId) {
-  const product = allProducts.find((p) => p._id === productId);
+// Ouvrir la fiche détaillée d'un parfum + incrémenter les vues KPI
+async function openProductDetail(productId) {
+  const product = allProducts.find(p => p._id === productId);
   if (!product) return;
 
-  const existing = cart.find((item) => item.product === productId);
+  // Incrémenter le compteur de vues côté serveur
+  try {
+    await fetch(`${API_URL}/products/${productId}`);
+  } catch (err) {
+    // Ignorer si indisponible
+  }
+
+  const content = document.getElementById('product-detail-content');
+  if (!content) return;
+
+  content.innerHTML = `
+    <div style="text-align: center; margin-bottom: 18px;">
+      <img src="${product.image}" alt="${product.name}" style="max-height: 240px; object-fit: contain;" />
+    </div>
+    <div class="product-category">${product.brand ? product.brand + ' • ' : ''}${product.category || ''}</div>
+    <h2 style="font-family: 'Playfair Display', Georgia, serif; margin: 8px 0 12px;">${product.name}</h2>
+    <p style="color: #52525b; margin-bottom: 14px; line-height: 1.6;">${product.description}</p>
+    ${product.specs ? `<p style="background: #faf9f6; padding: 10px 14px; border-left: 3px solid #c59d5f; font-size: 0.88rem; margin-bottom: 16px;"><strong>Caractéristiques :</strong> ${product.specs}</p>` : ''}
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 15px; border-top: 1px solid #e4e4e7;">
+      <span style="font-size: 1.4rem; font-weight: 700;">${product.price} DH</span>
+      <button class="btn btn-primary" onclick="addToCart('${product._id}'); closeModal('product-modal');" ${product.stock <= 0 ? 'disabled' : ''}>
+        ${product.stock > 0 ? 'Ajouter au panier' : 'Rupture de stock'}
+      </button>
+    </div>
+  `;
+
+  document.getElementById('product-modal').classList.add('active');
+}
+
+// Gestion du Panier
+function addToCart(productId) {
+  const product = allProducts.find(p => p._id === productId);
+  if (!product) return;
+
+  const existing = cart.find(item => item.productId === productId);
   if (existing) {
-    if (existing.quantity < product.stock) existing.quantity += 1;
-    else return alert('Stock maximum atteint');
+    if (existing.quantity < product.stock) {
+      existing.quantity += 1;
+    } else {
+      alert('Stock maximum atteint pour ce parfum.');
+      return;
+    }
   } else {
-    cart.push({ product: product._id, name: product.name, price: product.price, quantity: 1 });
+    cart.push({
+      productId: product._id,
+      name: product.name,
+      price: product.price,
+      quantity: 1
+    });
   }
 
   saveCart();
   updateCartUI();
 }
 
-function removeFromCart(index) {
-  cart.splice(index, 1);
+function removeFromCart(productId) {
+  cart = cart.filter(item => item.productId !== productId);
   saveCart();
   updateCartUI();
-  renderCartModal();
 }
 
 function saveCart() {
-  localStorage.setItem('cms_cart', JSON.stringify(cart));
+  localStorage.setItem('bluxe_cart', JSON.stringify(cart));
 }
 
 function updateCartUI() {
-  const count = cart.reduce((sum, item) => sum + item.quantity, 0);
-  document.getElementById('cart-count').textContent = count;
-}
-
-function renderCartModal() {
-  const container = document.getElementById('cart-items');
+  const countEl = document.getElementById('cart-count');
+  const itemsEl = document.getElementById('cart-items');
   const totalEl = document.getElementById('cart-total');
 
+  const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const totalPrice = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+  if (countEl) countEl.textContent = totalItems;
+  if (totalEl) totalEl.textContent = totalPrice;
+
+  if (itemsEl) {
+    if (cart.length === 0) {
+      itemsEl.innerHTML = '<p style="color: #71717a;">Votre panier est vide.</p>';
+    } else {
+      itemsEl.innerHTML = cart.map(item => `
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f4f4f5;">
+          <div>
+            <strong>${item.name}</strong><br />
+            <small style="color: #71717a;">${item.quantity} × ${item.price} DH</small>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <strong>${item.quantity * item.price} DH</strong>
+            <button type="button" class="btn btn-danger" onclick="removeFromCart('${item.productId}')">Retirer</button>
+          </div>
+        </div>
+      `).join('');
+    }
+  }
+}
+
+function openCart() {
+  updateCartUI();
+  document.getElementById('cart-modal').classList.add('active');
+}
+
+function closeModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (modal) modal.classList.remove('active');
+}
+
+// Validation d'une commande client
+async function submitOrder(event) {
+  event.preventDefault();
   if (cart.length === 0) {
-    container.innerHTML = '<p>Votre panier est vide.</p>';
-    totalEl.textContent = '0';
+    alert('Votre panier est vide.');
     return;
   }
 
-  let total = 0;
-  container.innerHTML = cart
-    .map((item, idx) => {
-      total += item.price * item.quantity;
-      return `
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #eee;">
-        <span>${item.name} (x${item.quantity})</span>
-        <div>
-          <strong>${item.price * item.quantity} DH</strong>
-          <button class="btn btn-danger" style="margin-left:8px;" onclick="removeFromCart(${idx})">X</button>
-        </div>
-      </div>
-    `;
-    })
-    .join('');
-
-  totalEl.textContent = total;
-}
-
-// 6. Valider la commande
-async function submitOrder(e) {
-  e.preventDefault();
-  if (cart.length === 0) return alert('Votre panier est vide !');
-
-  const totalAmount = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const orderData = {
-    customer: {
-      fullName: document.getElementById('cust-name').value,
-      email: document.getElementById('cust-email').value,
-      phone: document.getElementById('cust-phone').value,
-      city: document.getElementById('cust-city').value,
-      address: document.getElementById('cust-address').value,
-    },
-    items: cart,
-    totalAmount,
+    customerName: document.getElementById('cust-name').value.trim(),
+    customerEmail: document.getElementById('cust-email').value.trim(),
+    customerPhone: document.getElementById('cust-phone').value.trim(),
+    shippingAddress: document.getElementById('cust-address').value.trim(),
+    items: cart.map(item => ({
+      product: item.productId,
+      name: item.name,
+      price: item.price,
+      quantity: item.quantity
+    })),
+    totalAmount: cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
   };
 
   try {
     const res = await fetch(`${API_URL}/orders`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(orderData),
+      body: JSON.stringify(orderData)
     });
 
-    if (res.ok) {
-      alert('Commande enregistrée avec succès ! Merci pour votre achat.');
-      cart = [];
-      saveCart();
-      updateCartUI();
-      closeModal('cart-modal');
-      document.getElementById('checkout-form').reset();
-      loadProducts();
-    } else {
-      alert('Erreur lors de la validation.');
-    }
+    if (!res.ok) throw new Error('Erreur lors de la commande');
+
+    alert('Merci ! Votre commande B-Luxe Parfums a été enregistrée avec succès.');
+    cart = [];
+    saveCart();
+    updateCartUI();
+    document.getElementById('checkout-form').reset();
+    closeModal('cart-modal');
+    loadProducts(); // Rafraîchir les stocks
   } catch (err) {
-    alert('Erreur serveur.');
+    console.error('Erreur commande :', err);
+    alert("Impossible d'enregistrer la commande. Vérifiez le serveur.");
   }
 }
 
-// 7. Mise à jour dynamique JSON-LD (GEO)
-function updateGeoSchema(products) {
-  const schema = {
-    '@context': 'https://schema.org',
-    '@type': 'ItemList',
-    itemListElement: products.map((p, index) => ({
-      '@type': 'ListItem',
-      position: index + 1,
-      item: {
-        '@type': 'Product',
-        name: p.name,
-        description: p.description,
-        offers: {
-          '@type': 'Offer',
-          priceCurrency: 'MAD',
-          price: p.price,
-          availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-        },
-      },
-    })),
-  };
-  document.getElementById('json-ld-schema').textContent = JSON.stringify(schema);
-}
+// Générer les données structurées JSON-LD (Schema.org) pour le SEO / GEO
+function updateJsonLd(products) {
+  const scriptEl = document.getElementById('json-ld-schema');
+  if (!scriptEl) return;
 
-function closeModal(id) {
-  document.getElementById(id).classList.remove('active');
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "Store",
+    "name": "B-Luxe Parfums",
+    "description": "Boutique en ligne de haute parfumerie authentique.",
+    "hasOfferCatalog": {
+      "@type": "OfferCatalog",
+      "name": "Catalogue Parfums",
+      "itemListElement": products.map((p, index) => ({
+        "@type": "ListItem",
+        "position": index + 1,
+        "item": {
+          "@type": "Product",
+          "name": p.name,
+          "brand": p.brand || "B-Luxe",
+          "description": p.description,
+          "offers": {
+            "@type": "Offer",
+            "priceCurrency": "MAD",
+            "price": p.price,
+            "availability": p.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock"
+          }
+        }
+      }))
+    }
+  };
+
+  scriptEl.textContent = JSON.stringify(schema);
 }
